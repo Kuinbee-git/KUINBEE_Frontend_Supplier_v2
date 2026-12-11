@@ -17,6 +17,16 @@ export const submitSupplierWorkspace = (version: number) => onboardingRequest<Su
 export const uploadVerificationDocument = (file: File, key: string, version: number) => onboardingRequest<SupplierWorkspaceDto>("/workspace/documents", file, "POST", {
   "Content-Type": file.type, "X-File-Name": encodeURIComponent(file.name), "X-Requirement-Key": key, "X-Workspace-Version": String(version),
 });
+export async function loadVerificationPreview(documentId: string, page: number, signal: AbortSignal) {
+  const response = await fetch(`${API_BASE_URL}${root}/workspace/documents/${encodeURIComponent(documentId)}/preview/${page}`, {
+    credentials: "include", cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
+  });
+  if (!response.ok || response.headers.get("Content-Type") !== "image/png") {
+    const payload = await response.json().catch(() => null);
+    throw new Error(payload?.error?.message ?? "This document is temporarily unavailable.");
+  }
+  return {image: await response.blob(), pages: Number(response.headers.get("X-Page-Count"))};
+}
 export async function supplierSignOut() {
   await onboardingRequest("/logout", {});
   const { useAuthStore } = await import("@/store/auth.store"); useAuthStore.getState().logout();

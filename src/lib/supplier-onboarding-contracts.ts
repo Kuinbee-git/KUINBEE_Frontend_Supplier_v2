@@ -71,6 +71,7 @@ export function getSupplierDocumentChecklist(type: "INDIVIDUAL" | "COMPANY"): Su
 
 export interface SupplierOnboardingDocumentDto {
   id: string; requirementKey: string; name: string; contentType: string; size: number; createdAt: string;
+  accessMode?: "PORTAL";
 }
 export interface SupplierOnboardingReviewDto {
   id: string; phase: "APPLICATION" | "VERIFICATION"; version: number; snapshot: {
