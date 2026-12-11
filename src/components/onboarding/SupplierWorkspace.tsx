@@ -40,6 +40,7 @@ import type {
 import { SupplierProfileLogo } from "./SupplierProfileLogo";
 import { SupplierOnboardingShell } from "./SupplierOnboardingShell";
 import { SupplierApplicationEntry } from "./SupplierApplicationEntry";
+import { VerificationDocumentPreview } from "./VerificationDocumentPreview";
 import styles from "./supplier-onboarding.module.css";
 
 const message = (error: unknown) =>
@@ -97,6 +98,7 @@ export function SupplierWorkspace({ profile = false }: { profile?: boolean }) {
   const [loading, setLoading] = useState(true);
   const [needsEmail, setNeedsEmail] = useState(false);
   const [needsLogin, setNeedsLogin] = useState(false);
+  const [preview, setPreview] = useState<string>();
   const load = useRef<Promise<SupplierWorkspaceDto> | null>(null);
   function accept(next: SupplierWorkspaceDto) {
     setData(next);
@@ -246,6 +248,7 @@ export function SupplierWorkspace({ profile = false }: { profile?: boolean }) {
   );
   const content = (
     <>
+      {preview && <VerificationDocumentPreview documentId={preview} close={() => setPreview(undefined)} />}
       <div className={styles.workspaceHeader}>
         <div>
           <p className={styles.eyebrow}>
@@ -619,6 +622,12 @@ export function SupplierWorkspace({ profile = false }: { profile?: boolean }) {
                         MB each. Files are private and shared with authorized
                         reviewers.
                       </p>
+                      <p className={styles.muted}>
+                        Upload verification documents here. Choose an alternative
+                        to Aadhaar and cover unrelated account numbers, balances,
+                        transactions and personal details before uploading. Keep
+                        the information needed for the requested check visible.
+                      </p>
                       {data.documentChecklist.map((slot) => (
                         <div className={styles.document} key={slot.key}>
                           <h3>
@@ -640,6 +649,7 @@ export function SupplierWorkspace({ profile = false }: { profile?: boolean }) {
                                     type="button"
                                     className={styles.textButton}
                                     onClick={async () => {
+                                      if (d.accessMode === "PORTAL") return setPreview(d.id);
                                       try {
                                         const link = await onboardingRequest<{
                                           url: string;
@@ -654,7 +664,7 @@ export function SupplierWorkspace({ profile = false }: { profile?: boolean }) {
                                       }
                                     }}
                                   >
-                                    Download
+                                    {d.accessMode === "PORTAL" ? "View document" : "Download"}
                                   </button>
                                   {!approved && (
                                     <button
@@ -881,6 +891,7 @@ export function SupplierWorkspace({ profile = false }: { profile?: boolean }) {
                       type="button"
                       className={styles.textButton}
                       onClick={async () => {
+                        if (doc.accessMode === "PORTAL") return setPreview(doc.id);
                         try {
                           const link = await onboardingRequest<{ url: string }>(
                             `/workspace/documents/${doc.id}`
