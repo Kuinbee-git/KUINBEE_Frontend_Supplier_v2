@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { loadVerificationPreview } from "@/lib/api/supplier-onboarding";
 import { DashboardButton } from "@/components/dashboard/ui/dashboard-button";
 
@@ -43,8 +44,8 @@ export function VerificationDocumentPreview({ documentId, close }: { documentId:
       </div>
       {error && <p role="alert">{error}</p>}
       {image ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={image} alt={`Verification document page ${page}`} className="mx-auto max-w-full rounded border" />
+        <Image unoptimized src={image} width={1600} height={1600}
+          alt={`Verification document page ${page}`} className="mx-auto h-auto max-w-full rounded border" />
       ) : !error && <p role="status">Preparing page…</p>}
       {pages > 1 && (
         <div className="flex items-center justify-between gap-3">
