@@ -46,6 +46,7 @@ export function PreparationReview({
     [metadata.primaryCategoryId, metadata.sourceId],
     Boolean(metadata.primaryCategoryId || metadata.sourceId)
   );
+  const metadataOnly = metadata.uploadChoice === "METADATA_ONLY";
   const hasFull =
     metadata.uploadChoice === "FULL_ONLY" ||
     metadata.uploadChoice === "FULL_AND_SAMPLE";
@@ -55,7 +56,7 @@ export function PreparationReview({
   const rows = [
     ["Dataset title", metadata.title],
     [
-      "What are you uploading?",
+      "Listing type",
       DATASET_UPLOAD_CHOICES.find(
         (choice) => choice.value === metadata.uploadChoice
       )?.label,
@@ -76,7 +77,9 @@ export function PreparationReview({
           : "Current source label unavailable; selection retained"
         : null,
     ],
-    ["Dataset license", metadata.license],
+    metadataOnly
+      ? ["Pricing", "By enquiry"]
+      : ["Dataset license", metadata.license],
     ["Collection boundary", metadata.collectionBoundary],
     [
       "Geographic coverage · supplier declared",
@@ -120,9 +123,11 @@ export function PreparationReview({
         }
         className="lg:col-span-8"
         help={
-          correctionBase
-            ? "These are the answers from the proposal you are correcting. Your first saved change starts the correction draft. Category and source names reflect the current directory; the submitted record keeps the names from submission."
-            : "This is your last saved draft. Category and source names reflect the current directory. The license and quantities are your stated details. Saving does not submit or publish your proposal."
+          metadataOnly
+            ? "These are the saved listing details. Submission and publication are separate steps."
+            : correctionBase
+              ? "These are the answers from the proposal you are correcting. Your first saved change starts the correction draft. Category and source names reflect the current directory; the submitted record keeps the names from submission."
+              : "This is your last saved draft. Category and source names reflect the current directory. The license and quantities are your stated details. Saving does not submit or publish your proposal."
         }
       >
         <dl className="grid gap-4 sm:grid-cols-2">
@@ -161,7 +166,11 @@ export function PreparationReview({
             : "Saved declared quantities"
         }
         className="lg:col-span-4"
-        help="Collection, planned full material and planned sample remain separate; none is an observed upload measurement."
+        help={
+          metadataOnly
+            ? "These quantities describe the collection as declared by the supplier."
+            : "Collection, planned full material and planned sample remain separate; none is an observed upload measurement."
+        }
       >
         {[
           {

@@ -259,6 +259,7 @@ export function PreparationFrozenSubmission({
 }) {
   const { state, submittedContent: frozen } = submission;
   const { common, metadata } = frozen;
+  const metadataOnly = frozen.uploadChoice === "METADATA_ONLY";
   const context = JSON.stringify([
     state.datasetId,
     state.workflowRevision,
@@ -306,7 +307,7 @@ export function PreparationFrozenSubmission({
 
   useEffect(() => {
     const controller = new AbortController();
-    if (!active || disabled) return () => controller.abort();
+    if (metadataOnly || !active || disabled) return () => controller.abort();
     async function load() {
       setLoaded(null);
       setFailure(null);
@@ -347,6 +348,7 @@ export function PreparationFrozenSubmission({
       setFailure(null);
     };
   }, [
+    metadataOnly,
     active,
     disabled,
     requestKey,
@@ -360,8 +362,8 @@ export function PreparationFrozenSubmission({
     afterId,
   ]);
 
-  const hasFull = frozen.uploadChoice !== "SAMPLE_ONLY";
-  const hasSample = frozen.uploadChoice !== "FULL_ONLY";
+  const hasFull = !metadataOnly && frozen.uploadChoice !== "SAMPLE_ONLY";
+  const hasSample = !metadataOnly && frozen.uploadChoice !== "FULL_ONLY";
   const profileSummary = getPreparationProfileSummary({
     ...metadata,
     title: common.title,
@@ -395,7 +397,7 @@ export function PreparationFrozenSubmission({
             rows={[
               ["Dataset title", common.title],
               [
-                "What was uploaded",
+                "Listing type",
                 DATASET_UPLOAD_CHOICES.find(
                   (choice) => choice.value === frozen.uploadChoice
                 )?.label,
@@ -417,7 +419,10 @@ export function PreparationFrozenSubmission({
                   ? "Recorded as verified"
                   : "Not recorded as verified",
               ],
-              ["Dataset license", common.license],
+              [
+                metadataOnly ? "Access terms" : "Dataset license",
+                common.license,
+              ],
               ["Collection boundary", metadata.collectionBoundary],
               [
                 "Geographic coverage at submission · supplier declared",
@@ -481,21 +486,32 @@ export function PreparationFrozenSubmission({
         <PreparationSection
           title="Submission record"
           className="lg:col-span-4"
-          help="The frozen price is separate from the current pricing and review status."
+          help={
+            metadataOnly
+              ? "This submission contains listing details only."
+              : "The frozen price is separate from the current pricing and review status."
+          }
         >
           <Facts
             rows={[
               ["Dataset number", state.datasetUniqueId],
               ["Frozen at", displayDate(frozen.frozenAt)],
-              [
-                "Selected file references",
-                frozen.selectedFiles.toLocaleString(),
-              ],
-              ["Price at submission", priceLabel(frozen.pricingAtSubmission)],
-              [
-                "Pricing revision at submission",
-                frozen.pricingReference.revision,
-              ],
+              ...(metadataOnly
+                ? [["Pricing", "By enquiry"] as const]
+                : ([
+                    [
+                      "Selected file references",
+                      frozen.selectedFiles.toLocaleString(),
+                    ],
+                    [
+                      "Price at submission",
+                      priceLabel(frozen.pricingAtSubmission),
+                    ],
+                    [
+                      "Pricing revision at submission",
+                      frozen.pricingReference.revision,
+                    ],
+                  ] as const)),
             ]}
           />
           <div className="space-y-3 border-t border-border pt-4">
@@ -509,17 +525,21 @@ export function PreparationFrozenSubmission({
                   "Rejection reason",
                   submission.reviewFeedback?.rejectionReason,
                 ],
-                [
-                  "Current pricing",
-                  state.pricing
-                    ? priceLabel(state.pricing)
-                    : "No current pricing record",
-                ],
-                [
-                  "Current pricing status",
-                  state.pricing ? words(state.pricing.status) : null,
-                ],
-                ["Current pricing revision", state.pricing?.revision],
+                ...(metadataOnly
+                  ? []
+                  : ([
+                      [
+                        "Current pricing",
+                        state.pricing
+                          ? priceLabel(state.pricing)
+                          : "No current pricing record",
+                      ],
+                      [
+                        "Current pricing status",
+                        state.pricing ? words(state.pricing.status) : null,
+                      ],
+                      ["Current pricing revision", state.pricing?.revision],
+                    ] as const)),
               ]}
             />
             <p className="text-xs text-muted-foreground">
@@ -593,115 +613,120 @@ export function PreparationFrozenSubmission({
             />
           )}
         </PreparationSection>
-        <PreparationSection
-          title="Submitted files and relationships"
-          className="lg:col-span-12"
-          help="Each page belongs to this exact frozen submission. File membership is frozen for this submission. Archive entries are references inside a file, not separate download rights."
-        >
-          <div data-frozen-inventory="true" className="min-w-0 space-y-4">
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="min-w-0 flex-1 space-y-1 text-sm">
-                <span className="font-medium">Inventory</span>
-                <PreparationNativeSelect
-                  aria-label="Inventory"
-                  className={preparationControl}
-                  value={inventory}
+        {!metadataOnly && (
+          <PreparationSection
+            title="Submitted files and relationships"
+            className="lg:col-span-12"
+            help="Each page belongs to this exact frozen submission. File membership is frozen for this submission. Archive entries are references inside a file, not separate download rights."
+          >
+            <div data-frozen-inventory="true" className="min-w-0 space-y-4">
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="min-w-0 flex-1 space-y-1 text-sm">
+                  <span className="font-medium">Inventory</span>
+                  <PreparationNativeSelect
+                    aria-label="Inventory"
+                    className={preparationControl}
+                    value={inventory}
+                    disabled={disabled || !active}
+                    onChange={(event) =>
+                      filterChanged({
+                        inventory: event.target.value as InventoryKind,
+                      })
+                    }
+                  >
+                    <option value="FILES">Files</option>
+                    <option value="GROUPS">Groups</option>
+                    <option value="RELATIONSHIPS">Relationships</option>
+                  </PreparationNativeSelect>
+                </label>
+                <label className="min-w-0 flex-1 space-y-1 text-sm">
+                  <span className="font-medium">Material</span>
+                  <PreparationNativeSelect
+                    aria-label="Material"
+                    className={preparationControl}
+                    value={component}
+                    disabled={disabled || !active}
+                    onChange={(event) =>
+                      filterChanged({
+                        component: event.target.value as ComponentFilter,
+                      })
+                    }
+                  >
+                    <option value="ALL">Full dataset and sample</option>
+                    <option value="FULL">Full dataset</option>
+                    <option value="SAMPLE">Sample</option>
+                  </PreparationNativeSelect>
+                </label>
+                <DashboardButton
+                  variant="outline"
                   disabled={disabled || !active}
-                  onChange={(event) =>
-                    filterChanged({
-                      inventory: event.target.value as InventoryKind,
-                    })
-                  }
+                  onClick={() => {
+                    setLoaded(null);
+                    setFailure(null);
+                    setSelection({ ...chosen, cursors: [undefined] });
+                    setRefresh((value) => value + 1);
+                    onRefresh();
+                  }}
                 >
-                  <option value="FILES">Files</option>
-                  <option value="GROUPS">Groups</option>
-                  <option value="RELATIONSHIPS">Relationships</option>
-                </PreparationNativeSelect>
-              </label>
-              <label className="min-w-0 flex-1 space-y-1 text-sm">
-                <span className="font-medium">Material</span>
-                <PreparationNativeSelect
-                  aria-label="Material"
-                  className={preparationControl}
-                  value={component}
-                  disabled={disabled || !active}
-                  onChange={(event) =>
-                    filterChanged({
-                      component: event.target.value as ComponentFilter,
-                    })
-                  }
-                >
-                  <option value="ALL">Full dataset and sample</option>
-                  <option value="FULL">Full dataset</option>
-                  <option value="SAMPLE">Sample</option>
-                </PreparationNativeSelect>
-              </label>
-              <DashboardButton
-                variant="outline"
-                disabled={disabled || !active}
-                onClick={() => {
-                  setLoaded(null);
-                  setFailure(null);
-                  setSelection({ ...chosen, cursors: [undefined] });
-                  setRefresh((value) => value + 1);
-                  onRefresh();
-                }}
-              >
-                Refresh submission
-              </DashboardButton>
-            </div>
-            {!active || disabled ? (
-              <p className="text-sm text-muted-foreground">
-                Submitted inventory is paused while the proposal context is
-                unavailable.
-              </p>
-            ) : loading ? (
-              <p role="status" className="text-sm text-muted-foreground">
-                Loading submitted {words(inventory)}…
-              </p>
-            ) : error ? (
-              <p role="alert" className="break-words text-sm text-destructive">
-                {error}
-              </p>
-            ) : shown ? (
-              <>
+                  Refresh submission
+                </DashboardButton>
+              </div>
+              {!active || disabled ? (
                 <p className="text-sm text-muted-foreground">
-                  Page {cursors.length} · {shown.items.length} shown ·{" "}
-                  {shown.total} matching {words(inventory)}. At most 20 items
-                  per page.
+                  Submitted inventory is paused while the proposal context is
+                  unavailable.
                 </p>
-                <InventoryRows page={shown} />
-              </>
-            ) : null}
-            <nav
-              className="flex flex-wrap gap-2"
-              aria-label="Submitted inventory pages"
-            >
-              <DashboardButton
-                variant="outline"
-                disabled={!shown || loading || cursors.length < 2}
-                onClick={() =>
-                  setSelection({ ...chosen, cursors: cursors.slice(0, -1) })
-                }
+              ) : loading ? (
+                <p role="status" className="text-sm text-muted-foreground">
+                  Loading submitted {words(inventory)}…
+                </p>
+              ) : error ? (
+                <p
+                  role="alert"
+                  className="break-words text-sm text-destructive"
+                >
+                  {error}
+                </p>
+              ) : shown ? (
+                <>
+                  <p className="text-sm text-muted-foreground">
+                    Page {cursors.length} · {shown.items.length} shown ·{" "}
+                    {shown.total} matching {words(inventory)}. At most 20 items
+                    per page.
+                  </p>
+                  <InventoryRows page={shown} />
+                </>
+              ) : null}
+              <nav
+                className="flex flex-wrap gap-2"
+                aria-label="Submitted inventory pages"
               >
-                Previous page
-              </DashboardButton>
-              <DashboardButton
-                variant="outline"
-                disabled={!shown?.nextCursor || loading}
-                onClick={() => {
-                  if (shown?.nextCursor)
-                    setSelection({
-                      ...chosen,
-                      cursors: [...cursors, shown.nextCursor.afterId],
-                    });
-                }}
-              >
-                Next page
-              </DashboardButton>
-            </nav>
-          </div>
-        </PreparationSection>
+                <DashboardButton
+                  variant="outline"
+                  disabled={!shown || loading || cursors.length < 2}
+                  onClick={() =>
+                    setSelection({ ...chosen, cursors: cursors.slice(0, -1) })
+                  }
+                >
+                  Previous page
+                </DashboardButton>
+                <DashboardButton
+                  variant="outline"
+                  disabled={!shown?.nextCursor || loading}
+                  onClick={() => {
+                    if (shown?.nextCursor)
+                      setSelection({
+                        ...chosen,
+                        cursors: [...cursors, shown.nextCursor.afterId],
+                      });
+                  }}
+                >
+                  Next page
+                </DashboardButton>
+              </nav>
+            </div>
+          </PreparationSection>
+        )}
       </PreparationGrid>
     </div>
   );

@@ -1249,10 +1249,10 @@ try {
   for (const [step, landmark, fields] of [
     [
       1,
-      "What are you uploading?",
+      "How would you like to list your dataset?",
       [
         "Dataset title",
-        "What are you uploading?",
+        "How would you like to list your dataset?",
         "Data source",
         "Dataset license",
       ],
@@ -1361,7 +1361,7 @@ try {
   assert.equal(await help.getAttribute("open"), null);
   await help.locator("summary").click();
   await help
-    .getByText("Introduce the collection and choose what you plan to upload.", {
+    .getByText("Introduce the collection and choose how to list it.", {
       exact: true,
     })
     .waitFor();
@@ -1475,6 +1475,28 @@ try {
       egocentric: true,
     },
   ];
+  await showNew(page);
+  await page.getByLabel("Dataset title", { exact: true }).fill("Metadata-only synthetic collection");
+  await page.locator('input[value="METADATA_ONLY"]').check();
+  assert.equal(await page.getByLabel("Dataset license", { exact: true }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: /Files & contents/ }).count(), 0);
+  await save(page, "Save and continue");
+  const metadataDraftId = page.url().split("/").at(-1);
+  assert.equal(drafts.get(metadataDraftId).metadata.uploadChoice, "METADATA_ONLY");
+  assert.equal(drafts.get(metadataDraftId).readiness.canSubmit, false);
+  await page.locator('button[aria-current="step"]').filter({hasText:"2. Dataset details"}).waitFor();
+  await step(page, "3. Review draft");
+  await page.getByRole("heading", { name: "Pricing by enquiry", exact: true }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Submit proposal for admin review" }).isDisabled(), true);
+  assert.equal(await page.locator('input[type="file"]').count(), 0);
+  await step(page, "1. Basics");
+  await page.locator('input[value="FULL_ONLY"]').check();
+  await page.getByRole("button", { name: "2. Files & contents" }).waitFor();
+  await save(page);
+  assert.equal(page.url().split("/").at(-1), metadataDraftId);
+  assert.equal(drafts.get(metadataDraftId).metadata.uploadChoice, "FULL_ONLY");
+  console.log("PASS explicit metadata-only creation skips files and licensing, incomplete drafts stay private and can return to a file mode");
+
   const choices = ["SAMPLE_ONLY", "FULL_ONLY", "FULL_AND_SAMPLE"];
   for (const profile of profiles)
     for (const choice of choices) {
@@ -3317,7 +3339,7 @@ try {
       .boundingBox();
     const guidance = await page
       .getByText(
-        "Open a draft to continue its information and files. Saving stays separate from submitting it for admin review.",
+        "Open a draft to continue editing. Saving stays separate from submitting it for admin review.",
         { exact: true }
       )
       .boundingBox();

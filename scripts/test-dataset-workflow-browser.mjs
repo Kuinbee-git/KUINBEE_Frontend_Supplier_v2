@@ -10,6 +10,7 @@ import {
   captureTableMetadataViews,
 } from "./table-metadata-fixtures.mjs";
 import {
+  DATASET_ENQUIRY_NOTICE,
   DatasetPreparationResponseSchema,
   DatasetPreparationPatchBodySchema,
   DatasetPreparationCatalogLabelsResponseSchema,
@@ -276,7 +277,7 @@ function readiness(draft) {
       field: "files",
       message: "Connect the supplied transcript to its material.",
     });
-  if (!draft.members.length)
+  if (!draft.members.length && draft.metadata.uploadChoice !== "METADATA_ONLY")
     issues.push({
       code: "FILES_REQUIRED",
       message:
@@ -384,7 +385,7 @@ function freeze(draft) {
       overview: draft.metadata.overview,
       description: draft.metadata.description,
       dataQuality: draft.metadata.dataQuality,
-      license: draft.metadata.license,
+      license: draft.metadata.uploadChoice === "METADATA_ONLY" ? DATASET_ENQUIRY_NOTICE : draft.metadata.license,
       primaryCategoryId: "category",
       sourceId: "source",
       secondaryCategoryIds: [],
@@ -404,6 +405,7 @@ function freeze(draft) {
       revision: draft.pricing.revision,
     },
     pricingAtSubmission: {
+      ...(draft.metadata.uploadChoice === "METADATA_ONLY" ? { mode: "ENQUIRY" } : {}),
       isPaid: draft.pricing.isPaid,
       price: draft.pricing.price,
       currency: draft.pricing.currency,
@@ -1376,6 +1378,41 @@ try {
     }
     return route.continue();
   });
+
+  const metadataDraft = seed("FULL_ONLY", { members: 0 });
+  metadataDraft.metadata.license = null;
+  metadataDraft.metadata.uploadChoice = null;
+  metadataDraft.metadata.fullCompleteness = null;
+  const metadataPath = origin + "/dashboard/datasets/drafts/" + metadataDraft.id;
+  await page.goto(metadataPath);
+  await page.locator('input[value="METADATA_ONLY"]').check();
+  await button(page, "Save and continue").click();
+  await page.locator('button[aria-current="step"]').filter({hasText:"2. Dataset details"}).waitFor();
+  assert.equal(metadataDraft.metadata.uploadChoice, "METADATA_ONLY");
+  assert.equal(metadataDraft.generation, 1);
+  assert.equal(metadataDraft.frozen, null);
+  assert.equal(metadataDraft.publishedContentId, null);
+  await page.reload();
+  await page.locator('input[value="METADATA_ONLY"]:checked').waitFor();
+  await button(page, "3. Review draft").click();
+  await enabled(button(page, "Submit proposal for admin review"));
+  await panel(page).getByText("Pricing by enquiry", { exact: true }).waitFor();
+  assert.equal(await page.locator('input[type="file"]').count(), 0);
+  assert.equal(await page.getByLabel("Paid access").count(), 0);
+  await button(page, "Submit proposal for admin review").click();
+  await page.locator("[data-frozen-submission]").waitFor();
+  await page.reload();
+  await page.locator("[data-frozen-submission]").waitFor();
+  assert.equal(await page.locator("[data-frozen-inventory]").count(), 0);
+  assert(!/Free access|Selected file references|Current pricing status/.test(await page.locator("body").innerText()));
+  assert.equal(metadataDraft.frozen.selectedFiles, 0);
+  assert.equal(metadataDraft.frozen.pricingAtSubmission.mode, "ENQUIRY");
+  assert.equal(metadataDraft.publishedContentId, null);
+  assert.equal(commandWrites(metadataDraft, "/submit").length, 1);
+  assert.equal(commandWrites(metadataDraft, "/pricing").length, 0);
+  assert.equal(requests.filter(r => r.path.includes(metadataDraft.id) && /\/(files|uploads|submission\/inventory)/.test(r.path)).length, 0);
+  assert.equal(writes(metadataDraft).length, 2);
+  console.log("PASS supplier switches an existing private draft to metadata only, saves, reopens and submits by enquiry without a file, price write or publication");
 
   const unapplied = seed("FULL_ONLY");
   await open(page, unapplied);
