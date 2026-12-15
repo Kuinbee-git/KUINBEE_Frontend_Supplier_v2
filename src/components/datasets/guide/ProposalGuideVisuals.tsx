@@ -95,7 +95,7 @@ function BasicsPreview() {
             />
           </div>
           <div className="border-t border-border pt-4">
-            <PreviewHeading number={2}>What are you uploading?</PreviewHeading>
+            <PreviewHeading number={2}>How would you like to list your dataset?</PreviewHeading>
             <div className="grid gap-1.5 text-xs">
               <div className="rounded-md border border-border px-3 py-2 text-muted-foreground">
                 ○ Sample only
@@ -105,6 +105,9 @@ function BasicsPreview() {
               </div>
               <div className="rounded-md border border-[var(--dashboard-action)] bg-[var(--dashboard-glass-background-soft)] px-3 py-2 font-medium">
                 ◉ Full dataset + sample
+              </div>
+              <div className="rounded-md border border-border px-3 py-2 text-muted-foreground">
+                ○ Metadata only
               </div>
             </div>
           </div>

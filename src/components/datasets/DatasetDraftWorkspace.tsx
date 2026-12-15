@@ -37,6 +37,12 @@ const resumeUrl = (row: DraftRow) =>
   row.kind === "PREPARATION" || row.guidedEditorAvailable
     ? `/dashboard/datasets/drafts/${encodeURIComponent(row.id)}`
     : `/dashboard/datasets/${encodeURIComponent(row.id)}`;
+const draftFileState = (row: DraftRow) =>
+  row.uploadChoice === "METADATA_ONLY" ? (
+    <span className="text-sm text-muted-foreground">No upload required</span>
+  ) : (
+    <DraftFileState attached={Boolean(row.currentUploadId)} />
+  );
 const uploadLabel = (row: DraftRow) =>
   DATASET_UPLOAD_CHOICES.find((choice) => choice.value === row.uploadChoice)
     ?.label ?? "Not specified";
@@ -120,16 +126,14 @@ export function DatasetDraftWorkspace() {
       ),
     },
     {
-      header: "Material",
+      header: "Listing type",
       headerClassName: "w-40",
       className: "min-w-36",
       render: (row) => <span className="text-sm">{uploadLabel(row)}</span>,
     },
     {
       header: "File",
-      render: (row) => (
-        <DraftFileState attached={Boolean(row.currentUploadId)} />
-      ),
+      render: draftFileState,
     },
     {
       header: "Last updated",
@@ -235,8 +239,8 @@ export function DatasetDraftWorkspace() {
               />
             </div>
             <p className="min-w-0 text-sm text-muted-foreground lg:col-span-4">
-              Open a draft to continue its information and files. Saving stays
-              separate from submitting it for admin review.
+              Open a draft to continue editing. Saving stays separate from
+              submitting it for admin review.
             </p>
             {error && (
               <div className="col-span-full">
@@ -302,9 +306,7 @@ export function DatasetDraftWorkspace() {
                           <DashboardStatusBadge tone="neutral">
                             Draft
                           </DashboardStatusBadge>
-                          <DraftFileState
-                            attached={Boolean(row.currentUploadId)}
-                          />
+                          {draftFileState(row)}
                         </>
                       }
                       supportingText={`${uploadLabel(row)} · Updated ${formatDatasetDate(row.updatedAt)}`}

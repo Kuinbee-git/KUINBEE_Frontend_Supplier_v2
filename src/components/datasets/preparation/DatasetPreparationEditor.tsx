@@ -12,6 +12,7 @@ import { CatalogueEntryPanel } from "@/components/catalogue/CatalogueEntryPanel"
 import { supplierCatalogueApi } from "@/lib/api/catalogue-imports";
 import {
   DATASET_UPLOAD_CHOICES,
+  DATASET_ENQUIRY_NOTICE,
   DATASET_MODALITIES,
   DatasetPreparationMetadataSchema,
   type DatasetPreparationMetadata,
@@ -552,7 +553,11 @@ function PreparationEditor({
   async function saveAll(): Promise<DatasetPreparationResponse | null> {
     const result = await save();
     if (!result) return null;
-    if (workflow.priceDirty && !(await workflow.savePricing(result)))
+    if (
+      result.metadata.uploadChoice !== "METADATA_ONLY" &&
+      workflow.priceDirty &&
+      !(await workflow.savePricing(result))
+    )
       return null;
     return result;
   }
@@ -584,10 +589,24 @@ function PreparationEditor({
     workflow.reconciliationRequired ||
     Boolean(workflow.pending);
   const fieldsLocked = locked || workflow.readOnly;
+  const metadataOnly = metadata.uploadChoice === "METADATA_ONLY";
+  // Keep the existing field-to-step IDs stable when the file step is absent.
+  const visibleSteps = metadataOnly ? [0, 2, 3] : [0, 1, 2, 3];
+  const modeConflict =
+    uploadsActive || fileInputsDirty || filesUncertain
+      ? "Finish or cancel uploads and apply or discard unsaved file changes before choosing Metadata only."
+      : workflow.priceDirty || workflow.priceConflict || workflow.price?.isPaid
+        ? "Resolve your price in Review draft before choosing Metadata only."
+        : metadata.fullCollectionOffer
+          ? "This draft has an existing sample offer. Resolve that offer before choosing Metadata only."
+          : null;
   const activeStep =
     workflow.readOnly || workflow.pending || workflow.reconciliationRequired
       ? 3
-      : step;
+      : metadataOnly && step === 1
+        ? 2
+        : step;
+  const position = visibleSteps.indexOf(activeStep);
   useEffect(() => {
     if (
       !issueFocus ||
@@ -638,7 +657,9 @@ function PreparationEditor({
         }
         description={
           workflow.readOnly
-            ? "View the submitted contents and current review status. Pricing corrections follow their own review."
+            ? metadataOnly
+              ? "View the submitted listing and its current review status."
+              : "View the submitted contents and current review status. Pricing corrections follow their own review."
             : "Save a draft and complete it step by step. Saving does not submit it for review."
         }
         action={
@@ -688,14 +709,14 @@ function PreparationEditor({
             </span>
           )}
         </div>
-        <PreparationStepHelp step={step} />
+        <PreparationStepHelp step={activeStep} metadataOnly={metadataOnly} />
         {saved?.legacyBaseFingerprint && (
           <p
             role="status"
             className="border-b border-border px-4 py-3 text-sm sm:px-6"
           >
-            Continue your earlier draft here. Save once to use the updated file
-            and review steps. Your Dataset number and existing details stay with
+            Continue your earlier draft here. Save once to use the updated
+            review steps. Your Dataset number and existing details stay with
             this proposal.
           </p>
         )}
@@ -786,13 +807,17 @@ function PreparationEditor({
         )}
         <nav
           aria-label="Proposal creation steps"
-          className="grid grid-cols-2 gap-2 border-b border-border bg-muted/20 px-4 py-4 sm:grid-cols-4 sm:px-6"
+          className={
+            metadataOnly
+              ? "grid grid-cols-1 gap-2 border-b border-border bg-muted/20 px-4 py-4 sm:grid-cols-3 sm:px-6"
+              : "grid grid-cols-2 gap-2 border-b border-border bg-muted/20 px-4 py-4 sm:grid-cols-4 sm:px-6"
+          }
         >
-          {steps.map((label, index) => (
+          {visibleSteps.map((index, number) => (
             <DashboardButton
               variant={activeStep === index ? "default" : "outline"}
               type="button"
-              key={label}
+              key={index}
               aria-current={activeStep === index ? "step" : undefined}
               className="h-auto min-h-10 whitespace-normal px-3 py-2 text-left"
               disabled={
@@ -800,7 +825,7 @@ function PreparationEditor({
               }
               onClick={() => setStep(index)}
             >
-              {index + 1}. {label}
+              {number + 1}. {steps[index]}
             </DashboardButton>
           ))}
         </nav>
@@ -809,8 +834,8 @@ function PreparationEditor({
             className="border-b border-border px-4 py-3 text-sm sm:px-6"
             role="status"
           >
-            This proposal is submitted. Its contents are read-only; open Review
-            draft to see the exact submitted facts and files.
+            This proposal is submitted. Open Review draft to see the submitted
+            details.
           </div>
         )}
         {editBase?.metadataSource === "FROZEN_BASE" && !workflow.readOnly && (
@@ -827,7 +852,7 @@ function PreparationEditor({
             does not change saved files or access.
           </div>
         )}
-        {workflow.managed && saved && (
+        {!metadataOnly && workflow.managed && saved && (
           <div
             className="min-w-0 px-4 py-4 sm:px-6"
             hidden={activeStep !== 1 && !filesUncertain && !fileInputsDirty}
@@ -895,7 +920,7 @@ function PreparationEditor({
                   disabled={workflow.managed}
                 >
                   <legend className="mb-2 text-sm font-medium">
-                    What are you uploading?
+                    How would you like to list your dataset?
                   </legend>
                   {DATASET_UPLOAD_CHOICES.map((choice) => (
                     <label
@@ -909,6 +934,10 @@ function PreparationEditor({
                         name="upload-choice"
                         value={choice.value}
                         checked={metadata.uploadChoice === choice.value}
+                        disabled={
+                          choice.value === "METADATA_ONLY" &&
+                          Boolean(modeConflict)
+                        }
                         onChange={() => setCommon("uploadChoice", choice.value)}
                       />
                       <span>
@@ -917,6 +946,11 @@ function PreparationEditor({
                         </span>
                         <span className="block text-xs text-muted-foreground">
                           {choice.help}
+                          {choice.value === "METADATA_ONLY" && modeConflict && (
+                            <span className="mt-1 block font-medium text-foreground">
+                              {modeConflict}
+                            </span>
+                          )}
                         </span>
                       </span>
                     </label>
@@ -1022,9 +1056,17 @@ function PreparationEditor({
                 </div>
               </PreparationSection>
               <PreparationSection
-                title="Category, source & license"
+                title={
+                  metadataOnly
+                    ? "Category & source"
+                    : "Category, source & license"
+                }
                 className="lg:col-span-5"
-                help="Describe the subject and source of your collection, then record its stated license."
+                help={
+                  metadataOnly
+                    ? "Describe the subject and source of your collection."
+                    : "Describe the subject and source of your collection, then record its stated license."
+                }
               >
                 <div className="grid gap-6">
                   <PreparationCatalogPicker
@@ -1056,64 +1098,76 @@ function PreparationEditor({
                     disabled={fieldsLocked || workflow.managed}
                   />
                 </div>
-                <PreparationField
-                  field="license"
-                  label="Dataset license"
-                  multiline={false}
-                  maxLength={1000}
-                  value={metadata.license}
-                  onChange={(value) => setCommon("license", value)}
-                  help="Enter the supplier's stated standard license or existing license text. Agreements and negotiation stay outside Kuinbee; no license is selected for you."
-                  disabled={workflow.managed}
-                />{" "}
+                {metadataOnly ? (
+                  <div className="space-y-1 rounded-lg border border-border bg-muted/20 p-4 text-sm">
+                    <p className="font-medium">Pricing by enquiry</p>
+                    <p className="text-muted-foreground">
+                      Buyers can contact Kuinbee about your collection.{" "}
+                      {DATASET_ENQUIRY_NOTICE}
+                    </p>
+                  </div>
+                ) : (
+                  <PreparationField
+                    field="license"
+                    label="Dataset license"
+                    multiline={false}
+                    maxLength={1000}
+                    value={metadata.license}
+                    onChange={(value) => setCommon("license", value)}
+                    help="Enter the supplier's stated standard license or existing license text. Agreements and negotiation stay outside Kuinbee; no license is selected for you."
+                    disabled={workflow.managed}
+                  />
+                )}
               </PreparationSection>
             </PreparationGrid>
           )}
-          <div
-            data-dataset-field="files"
-            hidden={activeStep !== 1}
-            className="min-w-0 space-y-4"
-          >
-            {!workflow.managed && (
-              <PreparationFilesPanel
-                saved={saved?.legacyBaseFingerprint ? null : saved}
-                active={activeStep === 1}
-                metadataDirty={dirty}
-                metadataBlocked={fieldsLocked || conflict || workflow.managed}
-                metadataUnsettled={
-                  saving ||
-                  retryPending ||
-                  workflow.writing ||
-                  Boolean(workflow.pending)
-                }
-                onUncertainChange={onFilesUncertain}
-                onWritingChange={onFilesWriting}
-                onMetadataChanged={onFilesMetadataChanged}
-                onActivityChange={onUploadActivity}
-                onInputsDirtyChange={setFileInputsDirty}
-              />
-            )}
-            <PreparationGrid>
-              {hasFull && (
-                <PreparationQuantities
-                  field="fullMeasurements"
-                  metadata={metadata}
-                  onUpdate={update}
-                  label="Full dataset size"
-                  help="Optional. Describe only the full material you plan to upload. These are your figures, separate from storage usage."
+          {!metadataOnly && (
+            <div
+              data-dataset-field="files"
+              hidden={activeStep !== 1}
+              className="min-w-0 space-y-4"
+            >
+              {!workflow.managed && (
+                <PreparationFilesPanel
+                  saved={saved?.legacyBaseFingerprint ? null : saved}
+                  active={activeStep === 1}
+                  metadataDirty={dirty}
+                  metadataBlocked={fieldsLocked || conflict || workflow.managed}
+                  metadataUnsettled={
+                    saving ||
+                    retryPending ||
+                    workflow.writing ||
+                    Boolean(workflow.pending)
+                  }
+                  onUncertainChange={onFilesUncertain}
+                  onWritingChange={onFilesWriting}
+                  onMetadataChanged={onFilesMetadataChanged}
+                  onActivityChange={onUploadActivity}
+                  onInputsDirtyChange={setFileInputsDirty}
                 />
               )}
-              {hasSample && (
-                <PreparationQuantities
-                  field="sampleMeasurements"
-                  metadata={metadata}
-                  onUpdate={update}
-                  label="Sample size"
-                  help="Optional. Describe only your sample, for example 15 minutes of audio. These are your figures, separate from storage usage."
-                />
-              )}
-            </PreparationGrid>
-          </div>
+              <PreparationGrid>
+                {hasFull && (
+                  <PreparationQuantities
+                    field="fullMeasurements"
+                    metadata={metadata}
+                    onUpdate={update}
+                    label="Full dataset size"
+                    help="Optional. Describe only the full material you plan to upload. These are your figures, separate from storage usage."
+                  />
+                )}
+                {hasSample && (
+                  <PreparationQuantities
+                    field="sampleMeasurements"
+                    metadata={metadata}
+                    onUpdate={update}
+                    label="Sample size"
+                    help="Optional. Describe only your sample, for example 15 minutes of audio. These are your figures, separate from storage usage."
+                  />
+                )}
+              </PreparationGrid>
+            </div>
+          )}
           {activeStep === 2 && (
             <PreparationGrid>
               <PreparationSection
@@ -1340,6 +1394,7 @@ function PreparationEditor({
             </PreparationGrid>
           ) : null}
           <PreparationWorkflowPanel
+            metadataOnly={metadataOnly}
             workflow={workflow}
             saved={saved}
             metadataDirty={dirty}
@@ -1355,7 +1410,7 @@ function PreparationEditor({
         </div>
         <DashboardFormActions
           className="bg-muted/20 px-4 sm:px-6"
-          status={`Step ${activeStep + 1} of ${steps.length} · Saving never submits.`}
+          status={`Step ${position + 1} of ${visibleSteps.length} · Saving never submits.`}
         >
           <DashboardButton
             type="button"
@@ -1380,7 +1435,7 @@ function PreparationEditor({
             type="button"
             disabled={locked || conflict || filesUncertain}
             onClick={async () => {
-              if (await saveAll()) setStep(Math.min(step + 1, 3));
+              if (await saveAll()) setStep(visibleSteps[position + 1] ?? 3);
             }}
           >
             Save and {activeStep === 3 ? "stay on review" : "continue"}

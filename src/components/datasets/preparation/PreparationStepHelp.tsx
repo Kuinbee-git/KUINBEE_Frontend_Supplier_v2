@@ -1,8 +1,27 @@
 import { ChevronDown } from "lucide-react";
 import { PROPOSAL_STEP_GUIDANCE } from "@/lib/datasets/proposal-guidance";
 
-export function PreparationStepHelp({ step }: { step: number }) {
-  const guidance = PROPOSAL_STEP_GUIDANCE[step];
+export function PreparationStepHelp({
+  step,
+  metadataOnly = false,
+}: {
+  step: number;
+  metadataOnly?: boolean;
+}) {
+  const guidance = metadataOnly
+    ? {
+        title: PROPOSAL_STEP_GUIDANCE[step]?.title,
+        summary:
+          "A metadata-only listing describes a collection. Buyers can enquire through Kuinbee.",
+        instructions: [
+          "Give the collection a clear title and select its category, source and data types.",
+          "Describe its coverage, quality and limitations. Choose Unknown for quantities you cannot confirm.",
+          "Review the saved details and submit when ready. Pricing is by enquiry. Publication is a separate step.",
+        ],
+        example:
+          "For a speech archive, describe the languages, recording conditions and estimated duration.",
+      }
+    : PROPOSAL_STEP_GUIDANCE[step];
   if (!guidance) return null;
   return (
     <details

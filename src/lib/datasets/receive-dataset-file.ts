@@ -201,6 +201,7 @@ export async function receiveDatasetFile(input: {
     !capability ||
     BigInt(file.size) > BigInt(capability.maximumObjectBytes) ||
     !choice ||
+    choice === "METADATA_ONLY" ||
     !capability.choices.includes(choice) ||
     (choice === "SAMPLE_ONLY" && status.component !== "SAMPLE") ||
     (choice === "FULL_ONLY" && status.component !== "FULL")

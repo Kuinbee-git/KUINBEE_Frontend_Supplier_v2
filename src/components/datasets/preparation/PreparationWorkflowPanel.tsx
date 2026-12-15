@@ -18,6 +18,7 @@ import {
 export function PreparationWorkflowPanel({
   workflow,
   saved,
+  metadataOnly = saved?.metadata.uploadChoice === "METADATA_ONLY",
   metadataDirty,
   uploadsActive,
   filesUnapplied = false,
@@ -27,6 +28,7 @@ export function PreparationWorkflowPanel({
 }: {
   workflow: PreparationWorkflow;
   saved: DatasetPreparationResponse | null;
+  metadataOnly?: boolean;
   metadataDirty: boolean;
   uploadsActive: boolean;
   filesUnapplied?: boolean;
@@ -84,199 +86,220 @@ export function PreparationWorkflowPanel({
         </div>
       )}
       <PreparationGrid>
-        <PreparationSection
-          field="pricing"
-          title="Access & pricing"
-          className="lg:col-span-5"
-          help="Pricing keeps its existing separate admin review. License agreements and negotiation remain outside Kuinbee."
-        >
-          {!saved ? (
-            <p className="text-sm">Save your draft before setting pricing.</p>
-          ) : !price ? (
-            <p className="text-sm text-muted-foreground">
-              {loading
-                ? "Loading current pricing…"
-                : "Current pricing is unavailable. Save an older draft normally to connect it, then refresh the review checks."}
+        {metadataOnly ? (
+          <PreparationSection
+            title="Pricing by enquiry"
+            className="lg:col-span-5"
+          >
+            <p className="text-sm">
+              Buyers can enquire through Kuinbee. Listing your collection shares
+              its description only. Access and licensing require separate
+              approval.
             </p>
-          ) : (
-            <>
-              {sampleOnly && (
-                <p className="text-sm">
-                  This proposal displays a sample. There is no on-platform
-                  sample purchase. Full data remains private until the existing
-                  purchase and access process grants it.
-                </p>
-              )}
-              {currentPricing && (
-                <p className="text-sm">
-                  Pricing status:{" "}
-                  <strong>
-                    {currentPricing.status.replaceAll("_", " ").toLowerCase()}
-                  </strong>
-                </p>
-              )}
-              {currentPricing?.notes && (
-                <p className="whitespace-pre-wrap text-sm">
-                  Admin notes: {currentPricing.notes}
-                </p>
-              )}
-              {currentPricing?.rejectionReason && (
-                <p className="whitespace-pre-wrap text-sm">
-                  Pricing correction: {currentPricing.rejectionReason}
-                </p>
-              )}
-              {workflow.priceConflict && (
-                <div
-                  role="alert"
-                  className="space-y-3 border-t border-border pt-3 text-sm"
-                >
-                  <p>
-                    Pricing changed in another save. Your input is retained.
-                    Current saved pricing:{" "}
-                    {currentPricing?.isPaid
-                      ? `${currentPricing.currency} ${currentPricing.price}`
-                      : "Free access"}
-                    .
+          </PreparationSection>
+        ) : (
+          <PreparationSection
+            field="pricing"
+            title="Access & pricing"
+            className="lg:col-span-5"
+            help="Pricing keeps its existing separate admin review. License agreements and negotiation remain outside Kuinbee."
+          >
+            {!saved ? (
+              <p className="text-sm">Save your draft before setting pricing.</p>
+            ) : !price ? (
+              <p className="text-sm text-muted-foreground">
+                {loading
+                  ? "Loading current pricing…"
+                  : "Current pricing is unavailable. Save an older draft normally to connect it, then refresh the review checks."}
+              </p>
+            ) : (
+              <>
+                {sampleOnly && (
+                  <p className="text-sm">
+                    This proposal displays a sample. There is no on-platform
+                    sample purchase. Full data remains private until the
+                    existing purchase and access process grants it.
                   </p>
-                  <div className="flex flex-wrap gap-3">
-                    <DashboardButton
-                      type="button"
-                      variant="outline"
-                      disabled={blocked || !fresh}
-                      onClick={() => workflow.resolvePriceConflict(true)}
-                    >
-                      Use current pricing
-                    </DashboardButton>
-                    <DashboardButton
-                      type="button"
-                      variant="outline"
-                      className="h-auto min-h-10 whitespace-normal"
-                      disabled={blocked || !fresh}
-                      onClick={() => workflow.resolvePriceConflict(false)}
-                    >
-                      Keep my pricing against current save
-                    </DashboardButton>
+                )}
+                {currentPricing && (
+                  <p className="text-sm">
+                    Pricing status:{" "}
+                    <strong>
+                      {currentPricing.status.replaceAll("_", " ").toLowerCase()}
+                    </strong>
+                  </p>
+                )}
+                {currentPricing?.notes && (
+                  <p className="whitespace-pre-wrap text-sm">
+                    Admin notes: {currentPricing.notes}
+                  </p>
+                )}
+                {currentPricing?.rejectionReason && (
+                  <p className="whitespace-pre-wrap text-sm">
+                    Pricing correction: {currentPricing.rejectionReason}
+                  </p>
+                )}
+                {workflow.priceConflict && (
+                  <div
+                    role="alert"
+                    className="space-y-3 border-t border-border pt-3 text-sm"
+                  >
+                    <p>
+                      Pricing changed in another save. Your input is retained.
+                      Current saved pricing:{" "}
+                      {currentPricing?.isPaid
+                        ? `${currentPricing.currency} ${currentPricing.price}`
+                        : "Free access"}
+                      .
+                    </p>
+                    <div className="flex flex-wrap gap-3">
+                      <DashboardButton
+                        type="button"
+                        variant="outline"
+                        disabled={blocked || !fresh}
+                        onClick={() => workflow.resolvePriceConflict(true)}
+                      >
+                        Use current pricing
+                      </DashboardButton>
+                      <DashboardButton
+                        type="button"
+                        variant="outline"
+                        className="h-auto min-h-10 whitespace-normal"
+                        disabled={blocked || !fresh}
+                        onClick={() => workflow.resolvePriceConflict(false)}
+                      >
+                        Keep my pricing against current save
+                      </DashboardButton>
+                    </div>
                   </div>
-                </div>
-              )}
-              <fieldset
-                disabled={pricingLocked}
-                className="min-w-0 space-y-4"
-                data-pricing-form="true"
-              >
-                <legend className="sr-only">Current draft pricing</legend>
-                <div className="flex flex-wrap gap-4 text-sm">
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name="dataset-access-price"
-                      checked={!price.isPaid}
-                      onChange={() => workflow.changePrice({ isPaid: false })}
-                    />
-                    Free access
-                  </label>
-                  {!sampleOnly && (
+                )}
+                <fieldset
+                  disabled={pricingLocked}
+                  className="min-w-0 space-y-4"
+                  data-pricing-form="true"
+                >
+                  <legend className="sr-only">Current draft pricing</legend>
+                  <div className="flex flex-wrap gap-4 text-sm">
                     <label className="flex items-center gap-2">
                       <input
                         type="radio"
                         name="dataset-access-price"
-                        checked={price.isPaid}
-                        onChange={() => workflow.changePrice({ isPaid: true })}
+                        checked={!price.isPaid}
+                        onChange={() => workflow.changePrice({ isPaid: false })}
                       />
-                      Paid access
+                      Free access
                     </label>
-                  )}
-                </div>
-                {price.isPaid && (
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <DashboardField
-                      id="dataset-price"
-                      label="Dataset price"
-                      description="Enter a positive amount with up to two decimal places."
-                    >
-                      {(props) => (
-                        <DashboardInput
-                          {...props}
-                          inputMode="decimal"
-                          maxLength={11}
-                          value={price.price}
-                          onChange={(event) =>
-                            workflow.changePrice({ price: event.target.value })
+                    {!sampleOnly && (
+                      <label className="flex items-center gap-2">
+                        <input
+                          type="radio"
+                          name="dataset-access-price"
+                          checked={price.isPaid}
+                          onChange={() =>
+                            workflow.changePrice({ isPaid: true })
                           }
                         />
-                      )}
-                    </DashboardField>
-                    <DashboardField id="dataset-currency" label="Currency">
-                      {(props) => (
-                        <PreparationNativeSelect
-                          {...props}
-                          className={preparationControl}
-                          value={price.currency}
-                          onChange={(event) =>
-                            workflow.changePrice({
-                              currency: event.target
-                                .value as typeof price.currency,
-                            })
-                          }
-                        >
-                          {["INR", "USD", "EUR", "GBP"].map((value) => (
-                            <option key={value}>{value}</option>
-                          ))}
-                        </PreparationNativeSelect>
-                      )}
-                    </DashboardField>
+                        Paid access
+                      </label>
+                    )}
                   </div>
+                  {price.isPaid && (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <DashboardField
+                        id="dataset-price"
+                        label="Dataset price"
+                        description="Enter a positive amount with up to two decimal places."
+                      >
+                        {(props) => (
+                          <DashboardInput
+                            {...props}
+                            inputMode="decimal"
+                            maxLength={11}
+                            value={price.price}
+                            onChange={(event) =>
+                              workflow.changePrice({
+                                price: event.target.value,
+                              })
+                            }
+                          />
+                        )}
+                      </DashboardField>
+                      <DashboardField id="dataset-currency" label="Currency">
+                        {(props) => (
+                          <PreparationNativeSelect
+                            {...props}
+                            className={preparationControl}
+                            value={price.currency}
+                            onChange={(event) =>
+                              workflow.changePrice({
+                                currency: event.target
+                                  .value as typeof price.currency,
+                              })
+                            }
+                          >
+                            {["INR", "USD", "EUR", "GBP"].map((value) => (
+                              <option key={value}>{value}</option>
+                            ))}
+                          </PreparationNativeSelect>
+                        )}
+                      </DashboardField>
+                    </div>
+                  )}
+                </fieldset>
+                {priceDirty && (
+                  <p className="text-sm" role="status">
+                    Pricing has unsaved changes.
+                  </p>
                 )}
-              </fieldset>
-              {priceDirty && (
-                <p className="text-sm" role="status">
-                  Pricing has unsaved changes.
+                <div className="flex flex-wrap gap-3">
+                  <DashboardButton
+                    type="button"
+                    variant="outline"
+                    disabled={pricingLocked || !priceDirty}
+                    onClick={() => void onSave()}
+                  >
+                    Save pricing
+                  </DashboardButton>
+                  <DashboardButton
+                    type="button"
+                    variant="outline"
+                    className="h-auto min-h-10 whitespace-normal"
+                    disabled={
+                      pricingLocked ||
+                      (metadataDirty && !workflow.readOnly) ||
+                      priceDirty ||
+                      !priceCanSubmit
+                    }
+                    onClick={() => void workflow.submitPricing()}
+                  >
+                    Submit pricing for review
+                  </DashboardButton>
+                </div>
+                {!pricingEditable && fresh && (
+                  <p className="text-sm text-muted-foreground">
+                    Pricing is read-only in its current review state.
+                  </p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Saving is separate from submitting pricing. A paid proposal
+                  needs pricing submitted for review before proposal Submit.
+                  Free draft pricing can satisfy the pricing check without a
+                  separate submission.
                 </p>
-              )}
-              <div className="flex flex-wrap gap-3">
-                <DashboardButton
-                  type="button"
-                  variant="outline"
-                  disabled={pricingLocked || !priceDirty}
-                  onClick={() => void onSave()}
-                >
-                  Save pricing
-                </DashboardButton>
-                <DashboardButton
-                  type="button"
-                  variant="outline"
-                  className="h-auto min-h-10 whitespace-normal"
-                  disabled={
-                    pricingLocked ||
-                    (metadataDirty && !workflow.readOnly) ||
-                    priceDirty ||
-                    !priceCanSubmit
-                  }
-                  onClick={() => void workflow.submitPricing()}
-                >
-                  Submit pricing for review
-                </DashboardButton>
-              </div>
-              {!pricingEditable && fresh && (
-                <p className="text-sm text-muted-foreground">
-                  Pricing is read-only in its current review state.
-                </p>
-              )}
-              <p className="text-xs text-muted-foreground">
-                Saving is separate from submitting pricing. A paid proposal
-                needs pricing submitted for review before proposal Submit. Free
-                draft pricing can satisfy the pricing check without a separate
-                submission.
-              </p>
-            </>
-          )}
-        </PreparationSection>
+              </>
+            )}
+          </PreparationSection>
+        )}
         <PreparationSection
           title={
             workflow.readOnly ? "Submitted proposal" : "Ready for admin review?"
           }
           className="lg:col-span-7"
-          help="Kuinbee checks your saved answers, selected files and storage limits before submission. Uploading a file or saving a draft does not submit your proposal."
+          help={
+            metadataOnly
+              ? "Kuinbee checks your saved listing details. Submitting for review keeps your draft private until publication."
+              : "Kuinbee checks your saved answers, selected files and storage limits before submission. Uploading a file or saving a draft does not submit your proposal."
+          }
         >
           <div className="flex flex-wrap items-center gap-3">
             <DashboardButton
@@ -306,8 +329,8 @@ export function PreparationWorkflowPanel({
           )}
           {saved && !fresh && !workflow.readOnly && (
             <p className="text-sm text-muted-foreground">
-              The items below cover saved answers only. Refresh review checks to
-              include selected files, pricing and the current review state.
+              Refresh review checks for the latest status of your saved
+              proposal.
             </p>
           )}
           {uploadsActive && (

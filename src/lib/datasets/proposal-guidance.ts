@@ -3,11 +3,11 @@ export const PROPOSAL_GUIDE_PATH = "/dashboard/datasets/guide";
 export const PROPOSAL_STEP_GUIDANCE = [
   {
     title: "Basics",
-    summary: "Introduce the collection and choose what you plan to upload.",
+    summary: "Introduce the collection and choose how to list it.",
     instructions: [
       "Start with a clear title. You can save with just a title and complete the rest later.",
-      "Choose Sample only, Full dataset only, or Full dataset + sample. Choose the subject category separately from the types of data.",
-      "Select your data source, state the dataset license, and select additional context only when it applies.",
+      "Choose Sample only, Full dataset only, Full dataset + sample or Metadata only. Metadata only skips file uploads and uses pricing by enquiry.",
+      "Select the category and data source. Include a license for listings with files and select any applicable context.",
     ],
     example:
       "Hospital conversations: Healthcare is the subject; speech/audio is the data type. Add healthcare context for the relevant questions.",
@@ -60,7 +60,7 @@ export const PROPOSAL_VISUAL_NOTES = [
     ],
     [
       "Choose the material",
-      "Pick sample, full, or both. This controls the file areas on the next screen.",
+      "Choose a sample, the full dataset, both or Metadata only. The last option takes you directly to dataset details.",
     ],
     [
       "Describe the data",
@@ -140,8 +140,8 @@ export const PROPOSAL_SCREEN_WALKTHROUGH = [
         "English and Hindi customer-support calls",
       ],
       [
-        "What are you uploading?",
-        "Choose Sample only, Full dataset only, or Full dataset + sample. This decides which file areas appear; it does not submit anything.",
+        "How would you like to list your dataset?",
+        "Choose Sample only, Full dataset only, Full dataset + sample or Metadata only. For a description without files, choose Metadata only and continue directly to Dataset details.",
         "Choose Full dataset + sample if you have both the complete defined collection and a prepared buyer sample.",
       ],
       [
@@ -166,7 +166,7 @@ export const PROPOSAL_SCREEN_WALKTHROUGH = [
       ],
       [
         "Dataset license",
-        "Enter the stated standard license or existing license text. Kuinbee displays it; agreements are handled outside the platform.",
+        "For listings with files, enter the applicable license. Metadata-only listings leave access and licensing for a separate discussion.",
         "CC BY 4.0, only if that is the license that actually applies.",
       ],
     ],
@@ -262,7 +262,7 @@ export const PROPOSAL_SCREEN_WALKTHROUGH = [
       ],
       [
         "Access & pricing",
-        "Choose free or paid access where offered. Save pricing separately from the metadata draft.",
+        "Metadata-only listings use pricing by enquiry. For listings with files, choose free or paid access where offered and save the price separately.",
         "A sample-only proposal displays a sample and has no on-platform sample purchase.",
       ],
       [

@@ -325,7 +325,10 @@ export function ContentDatasetManagement({
             title="Publication"
             description={
               state.datasetStatus === "PUBLISHED"
-                ? "This approved content is published. Full files remain available only through the existing access process."
+                ? publication.publication &&
+                  "mode" in publication.publication.pricingAtPublication
+                  ? "This metadata-only listing is published. Buyers can enquire through Kuinbee."
+                  : "This approved content is published. Full files remain available only through the existing access process."
                 : "Publishing is a separate supplier action after approval and the existing publication requirements."
             }
           >
@@ -443,9 +446,11 @@ export function ContentDatasetManagement({
                 Published{" "}
                 {new Date(publication.publication.publishedAt).toLocaleString()}
                 .{" "}
-                {publication.publication.pricingAtPublication.isPaid
-                  ? `${publication.publication.pricingAtPublication.currency} ${publication.publication.pricingAtPublication.price}`
-                  : "Free access"}{" "}
+                {"mode" in publication.publication.pricingAtPublication
+                  ? "Pricing by enquiry"
+                  : publication.publication.pricingAtPublication.isPaid
+                    ? `${publication.publication.pricingAtPublication.currency} ${publication.publication.pricingAtPublication.price}`
+                    : "Free access"}{" "}
                 at publication.
               </p>
             )}
@@ -458,7 +463,9 @@ export function ContentDatasetManagement({
               state?.publishedContentId &&
               state.publishedContentId !== submission.submittedContent.id
                 ? "This submission differs from the currently published content. Publishing changes requires the existing review and approval process."
-                : "The saved submission and selected file references are frozen for review."
+                : submission.submittedContent.uploadChoice === "METADATA_ONLY"
+                  ? "The submitted listing details are frozen for review."
+                  : "The saved submission and selected file references are frozen for review."
             }
           >
             <PreparationFrozenSubmission
